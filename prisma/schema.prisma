@@ -1,0 +1,282 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  // Locally: file:./dev.db (set in .env). On Railway: file:/data/medora.db (on the volume)
+  url      = env("DATABASE_URL")
+}
+
+model Clinic {
+  id               Int      @id @default(autoincrement())
+  clinic_code      String   @unique
+  slug             String   @unique
+  name             String
+  location         String
+  address          String
+  phone            String
+  email            String   @unique
+  hours            String   @default("Mon–Sat · 9:00 AM – 6:00 PM")
+  manager_name     String
+  manager_email    String   @unique
+  manager_password String
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  patients       Patient[]
+  doctors        Doctor[]
+  pendingDoctors PendingDoctor[]
+  appointments   Appointment[]
+  prescriptions  Prescription[]
+  followups      Followup[]
+  labReports     LabReport[]
+  auditLogs      AuditLog[]
+
+  @@map("clinics")
+}
+
+model Patient {
+  id              Int       @id @default(autoincrement())
+  clinic_id       Int
+  patientId       String    @unique @map("patientId")
+  qr_secret       String
+  full_name       String
+  gender          String
+  blood_group     String?   // Encrypted AES-256-GCM ciphertext (enc:v1:...)
+  dob             DateTime?
+  age             Int?
+  phone           String
+  email           String
+  address         String?   // Encrypted AES-256-GCM ciphertext
+  password        String
+  emergency_name  String?   // Encrypted AES-256-GCM ciphertext
+  relationship    String?
+  emergency_phone String?   // Encrypted AES-256-GCM ciphertext
+  reset_code      String?
+  reset_expiry    DateTime?
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  clinic         Clinic          @relation(fields: [clinic_id], references: [id], onDelete: Cascade)
+  appointments   Appointment[]
+  prescriptions  Prescription[]
+  medicalHistory MedicalHistory?
+  followups      Followup[]
+  vitals         VitalsRecord[]
+  labReports     LabReport[]
+
+  @@unique([clinic_id, email])
+  @@unique([clinic_id, phone])
+  @@index([clinic_id])
+  @@map("patients")
+}
+
+model Doctor {
+  id                  Int       @id @default(autoincrement())
+  clinic_id           Int
+  doctor_id           String    @unique
+  first_name          String
+  last_name           String
+  dob                 DateTime?
+  specialty           String
+  experience          String?
+  registration_number String
+  email               String
+  password            String
+  consultation_fee    Float?
+  mobile              String
+  certificate         String?
+  reset_code          String?
+  reset_expiry    DateTime?
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  clinic        Clinic         @relation(fields: [clinic_id], references: [id], onDelete: Cascade)
+  appointments  Appointment[]
+  prescriptions Prescription[]
+
+  @@unique([clinic_id, email])
+  @@unique([clinic_id, mobile])
+  @@unique([clinic_id, registration_number])
+  @@index([clinic_id])
+  @@map("doctors")
+}
+
+model PendingDoctor {
+  id                  Int       @id @default(autoincrement())
+  clinic_id           Int
+  doctor_id           String
+  first_name          String
+  last_name           String
+  dob                 DateTime?
+  specialty           String
+  experience          String?
+  registration_number String
+  email               String
+  password            String
+  consultation_fee    Float?
+  mobile              String
+  certificate         String?
+  status              String    @default("pending")
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  clinic Clinic @relation(fields: [clinic_id], references: [id], onDelete: Cascade)
+
+  @@index([clinic_id])
+  @@map("pending_doctors")
+}
+
+model Admin {
+  id       Int    @id @default(autoincrement())
+  username String @unique
+  password String
+
+  @@map("admin")
+}
+
+model Appointment {
+  id               Int      @id @default(autoincrement())
+  clinic_id        Int
+  patient_id       Int
+  doctor_id        Int
+  appointment_date DateTime
+  appointment_time String
+  reason           String?  // Encrypted AES-256-GCM ciphertext
+  status           String   @default("pending")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  clinic  Clinic  @relation(fields: [clinic_id], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  doctor  Doctor  @relation(fields: [doctor_id], references: [id], onDelete: Cascade)
+
+  @@index([clinic_id])
+  @@index([patient_id])
+  @@index([doctor_id])
+  @@map("appointments")
+}
+
+model MedicalHistory {
+  id               Int       @id @default(autoincrement())
+  patient_id       String    @unique
+  name             String?
+  age              Int?
+  blood_group      String?   // Encrypted AES-256-GCM ciphertext
+  address          String?   // Encrypted AES-256-GCM ciphertext
+  phone            String?
+  birth_date       DateTime?
+  city             String?
+  conditions       String?   // Encrypted AES-256-GCM ciphertext
+  other_conditions String?   // Encrypted AES-256-GCM ciphertext
+  surgery_details  String?   // Encrypted AES-256-GCM ciphertext
+  doctor_name      String?
+  doctor_phone     String?
+  doctor_email     String?
+  image            String?
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  patient Patient? @relation(fields: [patient_id], references: [patientId], onDelete: Cascade)
+
+  @@map("medical_history")
+}
+
+model Prescription {
+  id                Int       @id @default(autoincrement())
+  clinic_id         Int
+  patient_id        Int
+  doctor_id         Int
+  prescription_date DateTime? @default(now())
+  diagnosis         String?   // Encrypted AES-256-GCM ciphertext
+  tests             String?   // Encrypted AES-256-GCM ciphertext
+  follow_up_date    DateTime?
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  clinic    Clinic                 @relation(fields: [clinic_id], references: [id], onDelete: Cascade)
+  patient   Patient                @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  doctor    Doctor                 @relation(fields: [doctor_id], references: [id], onDelete: Cascade)
+  medicines PrescriptionMedicine[]
+
+  @@index([clinic_id])
+  @@index([patient_id])
+  @@index([doctor_id])
+  @@map("prescriptions")
+}
+
+model PrescriptionMedicine {
+  id              Int     @id @default(autoincrement())
+  prescription_id Int
+  medicine_name   String
+  purpose         String? // Encrypted AES-256-GCM ciphertext
+  dosage          String?
+  route           String?
+  frequency       String?
+  duration        String?
+
+  prescription Prescription @relation(fields: [prescription_id], references: [id], onDelete: Cascade)
+
+  @@index([prescription_id])
+  @@map("prescription_medicines")
+}
+
+model Followup {
+  id                 Int      @id @default(autoincrement())
+  clinic_id          Int
+  patient_id         String
+  description        String?  // Encrypted AES-256-GCM ciphertext
+  payment_status     String   @default("Pending")
+  payment_screenshot String?
+  injury_image       String?
+  review_status      String   @default("Pending")
+  doctor_message     String?  // Encrypted AES-256-GCM ciphertext
+  created_at         DateTime @default(now())
+
+  clinic  Clinic   @relation(fields: [clinic_id], references: [id], onDelete: Cascade)
+  patient Patient? @relation(fields: [patient_id], references: [patientId], onDelete: Cascade)
+
+  @@index([clinic_id])
+  @@index([patient_id])
+  @@map("followups")
+}
+
+model VitalsRecord {
+  id                Int      @id @default(autoincrement())
+  patient_id        Int
+  encrypted_payload String
+  recorded_at       DateTime @default(now())
+
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+
+  @@index([patient_id])
+  @@map("vitals_records")
+}
+
+model LabReport {
+  id          Int      @id @default(autoincrement())
+  clinic_id   Int
+  patient_id  Int
+  test_name   String   // Encrypted AES-256-GCM ciphertext
+  category    String?
+  report_date DateTime @default(now())
+  file_url    String?
+  notes       String?  // Encrypted AES-256-GCM ciphertext
+
+  clinic  Clinic  @relation(fields: [clinic_id], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+
+  @@index([clinic_id])
+  @@index([patient_id])
+  @@map("lab_reports")
+}
+
+model AuditLog {
+  id           Int      @id @default(autoincrement())
+  clinic_id    Int?
+  action       String
+  target_type  String
+  target_id    String
+  performed_by String
+  ip_address   String?
+  created_at   DateTime @default(now())
+
+  clinic Clinic? @relation(fields: [clinic_id], references: [id], onDelete: Cascade)
+
+  @@index([clinic_id])
+  @@map("audit_logs")
+}
