@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { requireActiveAdmin } from "@/lib/adminGuard";
 import { logAuditEvent } from "@/lib/audit";
 import { buildPatientCryptoInspection } from "@/lib/clinicQueries";
 
@@ -8,7 +9,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const session = await getSession();
+    const raw = await getSession();
+    const session = raw?.role === "admin" ? await requireActiveAdmin() : raw;
     if (!session || (session.role !== "admin" && session.role !== "clinic_admin")) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
