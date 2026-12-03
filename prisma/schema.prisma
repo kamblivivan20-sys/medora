@@ -126,8 +126,10 @@ model PendingDoctor {
 
 model Admin {
   id       Int    @id @default(autoincrement())
-  username String @unique
-  password String
+  username   String  @unique
+  password   String
+  /// Only the most recent director login stays valid (older sessions are signed out)
+  session_id String?
 
   @@map("admin")
 }
