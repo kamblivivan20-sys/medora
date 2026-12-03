@@ -49,11 +49,11 @@ export default function Navbar({ user, dashboardHref = "/patient/dashboard" }: N
               </div>
             ) : (
               <div className="hidden xl:block border-l border-[#e5e2da] pl-3 whitespace-nowrap">
-                <span className="block text-[11px] font-semibold text-[#0f4c5c] tracking-wide uppercase">
-                  Clinic Network
+                <span className="block text-[12px] font-semibold text-[#0f4c5c]">
+                  Clinic visits, booked online
                 </span>
                 <span className="block text-[11px] text-[#5b616e]">
-                  Isolated E2EE Workspaces
+                  Independent clinics in Goa
                 </span>
               </div>
             )}
@@ -156,10 +156,10 @@ export default function Navbar({ user, dashboardHref = "/patient/dashboard" }: N
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center">
           <span className="flex items-center space-x-1.5">
             <Lock className="w-3 h-3 text-[#0f4c5c]" />
-            <span>Each clinic maintains separate encrypted patient charts & staff directories (AES-256-GCM)</span>
+            <span>Your medical records stay with your clinic and are never shared with another clinic</span>
           </span>
-          <span className="font-mono text-[#14181f]">
-            {user?.clinicPhone ? `Desk: ${user.clinicPhone}` : "Self-Service Clinic Onboarding Enabled"}
+          <span className="font-semibold text-[#14181f]">
+            {user?.clinicPhone ? `Clinic desk: ${user.clinicPhone}` : "In an emergency, call 108"}
           </span>
         </div>
       </div>

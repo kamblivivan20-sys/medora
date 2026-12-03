@@ -89,8 +89,8 @@ export default function Footer({ clinic }: FooterProps) {
         </div>
 
         <div className="pt-8 text-xs text-[#727885] flex flex-col sm:flex-row justify-between items-center gap-3">
-          <p>© {new Date().getFullYear()} Medora Platform. Strict per-clinic data isolation.</p>
-          <p className="font-mono text-[11px]">AES-256-GCM · RSA-OAEP</p>
+          <p>© {new Date().getFullYear()} Medora. Each clinic keeps its own patient records.</p>
+          <p>In an emergency, call 108 or 112.</p>
         </div>
       </div>
     </footer>
