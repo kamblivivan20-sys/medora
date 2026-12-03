@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
+import { getRequestIp, isAdminIpAllowed } from "@/lib/adminAccess";
 
 if (!process.env.JWT_SECRET && process.env.NODE_ENV === "production") {
   throw new Error("JWT_SECRET must be set in production");
@@ -18,6 +19,16 @@ export async function middleware(request: NextRequest) {
   // Hard 404 block on standard predictable admin paths so scanners/visitors cannot discover admin
   if (pathname === "/admin" || pathname.startsWith("/admin/") || pathname.startsWith("/super-admin")) {
     return NextResponse.rewrite(new URL("/404", request.url));
+  }
+
+  // Director vault: only reachable from allowed IPs (ADMIN_ALLOWED_IPS). Others get a plain 404.
+  if (pathname.startsWith("/vault-9x4k2m") || pathname.startsWith("/api/vault")) {
+    if (!isAdminIpAllowed(getRequestIp(request.headers))) {
+      return NextResponse.rewrite(new URL("/404", request.url));
+    }
+    if (!pathname.startsWith("/vault-9x4k2m/dashboard")) {
+      return NextResponse.next();
+    }
   }
 
   const isPatientRoute = pathname.startsWith("/patient");
@@ -98,6 +109,8 @@ export const config = {
     "/admin/:path*",
     "/admin",
     "/super-admin/:path*",
-    "/vault-9x4k2m/dashboard/:path*",
+    "/vault-9x4k2m",
+    "/vault-9x4k2m/:path*",
+    "/api/vault/:path*",
   ],
 };
