@@ -18,13 +18,18 @@ export default function StealthVaultLoginPage() {
     setError("");
     setLoading(true);
 
-    const res = await loginAdminAction({ username, password, accessKey });
-    setLoading(false);
-
-    if (res.success) {
-      window.location.assign("/vault-9x4k2m/dashboard");
-    } else {
+    try {
+      const res = await loginAdminAction({ username, password, accessKey });
+      if (res.success) {
+        window.location.assign("/vault-9x4k2m/dashboard");
+        return;
+      }
       setError(res.error || "Access denied");
+    } catch {
+      // Blocked network (IP lock) or connection problem: never leave the button spinning
+      setError("Access denied");
+    } finally {
+      setLoading(false);
     }
   };
 
