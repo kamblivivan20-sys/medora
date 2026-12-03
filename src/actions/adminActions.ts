@@ -3,7 +3,7 @@
 import prisma from "@/lib/prisma";
 import fs from "fs/promises";
 import path from "path";
-import { getSession } from "@/lib/auth";
+import { requireActiveAdmin } from "@/lib/adminGuard";
 import { sendDoctorApprovalEmail } from "@/lib/email";
 import { logAuditEvent } from "@/lib/audit";
 import { getLabStorageDir, parseStoredLabFile } from "@/lib/labFiles";
@@ -18,9 +18,8 @@ import {
 } from "@/lib/clinicQueries";
 
 async function requireAdmin() {
-  const session = await getSession();
-  if (!session || session.role !== "admin") return null;
-  return session;
+  // Checks role, allowed IP (ADMIN_ALLOWED_IPS) and that this is the latest director login
+  return await requireActiveAdmin();
 }
 
 export async function getAllPlatformClinicsAction() {

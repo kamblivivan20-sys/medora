@@ -1,6 +1,7 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { isAdminIpAllowed } from "@/lib/adminAccess";
 import {
   hashPassword,
   comparePassword,
@@ -35,9 +36,12 @@ function safeEqual(a: string, b: string): boolean {
 async function getClientIp(): Promise<string> {
   try {
     const headerList = await headers();
+    // Railway's edge sets X-Real-IP and visitors cannot fake it, so prefer it
+    const real = headerList.get("x-real-ip");
+    if (real) return real.trim();
     const forwarded = headerList.get("x-forwarded-for");
     if (forwarded) return forwarded.split(",")[0].trim();
-    return headerList.get("x-real-ip") || "client-local";
+    return "client-local";
   } catch {
     return "client-local";
   }
@@ -497,6 +501,16 @@ export async function loginDoctorAction(data: unknown) {
 export async function loginAdminAction(data: unknown) {
   try {
     const ip = await getClientIp();
+    if (!isAdminIpAllowed(ip)) {
+      await logAuditEvent({
+        action: "VAULT_BLOCKED_IP",
+        targetType: "AdminVault",
+        targetId: "login",
+        performedBy: "UNKNOWN",
+        ipAddress: ip,
+      });
+      return { success: false, error: "Access denied" };
+    }
     const rateLimitKey = `login-vault-admin:${ip}`;
     const limit = checkRateLimit(rateLimitKey, {
       maxAttempts: 3,
@@ -551,8 +565,13 @@ export async function loginAdminAction(data: unknown) {
       ipAddress: ip,
     });
 
+    // New login signs out any other director session (other browser / device)
+    const sid = crypto.randomBytes(24).toString("hex");
+    await prisma.admin.update({ where: { id: admin.id }, data: { session_id: sid } });
+
     await setSessionCookie({
       id: admin.id,
+      sid,
       publicId: "DIRECTOR",
       name: "Platform Director",
       email: "director@medora.internal",
@@ -710,6 +729,9 @@ export async function logoutAction() {
       targetId: session.publicId,
       performedBy: session.publicId,
     });
+    if (session.role === "admin") {
+      await prisma.admin.updateMany({ where: { id: session.id }, data: { session_id: null } }).catch(() => {});
+    }
   }
   await clearSession();
   return { success: true };
