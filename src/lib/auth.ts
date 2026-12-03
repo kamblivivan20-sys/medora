@@ -28,6 +28,8 @@ export interface AuthUser {
   clinicAddress?: string;
   clinicPhone?: string;
   clinicHours?: string;
+  /** Director session id: only the latest director login is accepted */
+  sid?: string;
 }
 
 export async function hashPassword(password: string): Promise<string> {
